@@ -2,8 +2,8 @@
 
 From-scratch Kociemba two-phase solver for the
 `rubiks-cube-solver-01-run-20261129` bounty. No external solver library is
-used or wrapped: the cube model, coordinates, move/pruning tables and both
-search phases are implemented here, in this single file.
+used or wrapped: the cube model, coordinates, move tables, symmetry reduction
+and both search phases are implemented in this single file.
 
 ## Run
 
@@ -13,57 +13,55 @@ node /bot/main.ts
 
 Reads `/input/<id>/cube.txt` (one 54-letter facelet string per cube),
 writes `/output/<id>/solution.txt` (move string, half-turn metric).
-Node 22, no dependencies. Deterministic: the search is bounded by node
-counts, never by the wall clock, so the same input always yields the same
-output.
+Node 22, no dependencies. Deterministic: the search is bounded by counted
+search steps, never by the wall clock, so the same input always yields the
+same output.
 
 ## Method
 
 - **Cube model:** cubie representation (corner/edge permutation +
   orientation), Kociemba facelet order (U, R, F, D, L, B).
-- **Phase 1 (IDA\*):** reaches the G1 subgroup (corners/edges oriented,
-  slice edges in the slice). Heuristic is the max of two combined pruning
-  tables — flip+slice (2048×495) and twist+slice (2187×495) — built by BFS
-  at startup. Phase-1 goals are collected (up to 300 per orientation),
-  ranked by (phase-1 depth + phase-2 heuristic), and phase 2 is tried on
-  the most promising first.
-- **Phase 2 (IDA\*):** solves within G1 using the 10 phase-2 moves
-  (U, D quarter/half turns; R, F, L, B half turns). Heuristic is the max
-  of two combined tables — corner-perm+slice-perm and
-  UD-edge-perm+slice-perm (40320×24 each).
-- **Both orientations:** the cube and its inverse are solved and the
-  shorter result kept; consecutive same-face moves are merged.
-- **Budgets:** 30,000,000 nodes per orientation, 20,000 nodes per
-  phase-2 endpoint. Whole set of 10 cubes solves in ~6 s on 1 CPU
-  (limit is 60 s).
+- **G1 sandwich:** every candidate is `head + middle + tail`, with the
+  middle in G1 = \<U, D, R2, L2, F2, B2\>. The six views are the cube and
+  its inverse on each of the three axes.
+- **Phase 1:** exact distance to G1 via a symmetry-reduced flip-slice
+  table (cosets within 7 moves stored, within 8 as a bitmap). Tails are
+  enumerated by coset from that table; the other two axes prune heads.
+- **Phase 2:** IDA\* inside G1 with a depth cap.
+- **Plan:** the ten cubes of a run share one budget of counted search
+  steps, weighed by how long a step takes. Every cube gets all splits
+  with |head| + |tail| ≤ 11; the rest of the budget goes to levels 12
+  to 14 for the cubes whose best solution is still long, in the order of
+  moves gained per step measured on random scrambles. The budget bounds
+  the run time whatever the cubes are.
 
-## Verified results (kit scorer, Node 22.18.0)
+## Verified results
 
-Practice set (10 cubes, par 14–16):
+Practice set (kit scorer, 10 cubes, par 14–16):
 
 | cube | moves | points |
 |------|-------|--------|
 | i001 | 16 | 812.5 |
-| i002 | 21 | 608.2 |
-| i003 | 18 | 684.0 |
-| i004 | 21 | 555.6 |
-| i005 | 20 | 712.0 |
-| i006 | 20 | 592.0 |
-| i007 | 21 | 555.6 |
-| i008 | 19 | 698.6 |
-| i009 | 21 | 664.4 |
-| i010 | 21 | 608.2 |
+| i002 | 17 | 822.8 |
+| i003 | 16 | 812.5 |
+| i004 | 15 | 896.9 |
+| i005 | 17 | 908.7 |
+| i006 | 16 | 812.5 |
+| i007 | 16 | 812.5 |
+| i008 | 17 | 822.8 |
+| i009 | 18 | 832.1 |
+| i010 | 17 | 822.8 |
 
-**Score: 649,090 / 1,000,000** (10/10 answered, gate passed).
-House baseline (make.fun two-phase 1.0.0) on the same set: **564,967**.
-This entry beats the baseline by 84,123 points.
+**Score: 835,615 / 1,000,000** (10/10 answered, two executions byte for
+byte the same under the kit's `grade-local`). House baseline (make.fun
+two-phase 1.0.0) on the same set: **564,967**.
 
-On 20 independently drawn random 16–18-move scrambles (same generator
-rules), the same entry scored **712,215** (average 18.8 moves, 20/20
-solved), so the practice-set figure is not a fluke of that one draw.
+On six further 10-cube sets drawn with the kit's generator the mean score
+is **829,892** (lowest 788,055, highest 856,914). A set takes 5 to 8 s on
+one laptop x86 core under Node 22.23 (limit 60 s), tables included.
 
 ## Files
 
-- `main.ts` — the whole solver + entry I/O (22 KB).
+- `main.ts` — the whole solver + entry I/O.
 - `README.md` — this file.
 - `LICENSE` — MIT.
