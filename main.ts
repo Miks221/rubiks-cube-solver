@@ -745,7 +745,7 @@ function isSolution(c, moves) {
 // so what a later split is worth depends on how long the cube's best still is: the rounds
 // from level 12 on are in the order of moves gained per step, measured on random scrambles
 // (level 12 gained nothing on a solution of 16 moves or fewer).
-const WORK = 2.4e8;
+const WORK = 4.8e8;
 const ROUNDS = [];
 for (let t = 0; t < 12; t++) ROUNDS.push([t, 0, MAX_TAIL, 0]);
 ROUNDS.push(
@@ -755,6 +755,8 @@ ROUNDS.push(
   [13, 6, 6, 19],
   [13, 1, 5, 18], [13, 0, 0, 18], [13, 6, 6, 18],
   [14, 4, 5, 19], [14, 1, 1, 19],
+  // what is left of the budget on an easy set
+  [14, 4, 5, 18], [14, 1, 1, 18], [13, 0, 6, 17], [14, 2, 3, 18], [14, 6, 6, 18], [14, 0, 0, 18],
 );
 
 // Facelet strings -> for each the shortest solution found (move numbers), null for an illegal cube.
